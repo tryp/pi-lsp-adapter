@@ -5,9 +5,11 @@ export type JobCgroupEntry = (customType: string, data: unknown) => void;
 
 let appendEntry: JobCgroupEntry | undefined;
 let failureCount = 0;
+let recordedFailureReasons = new Set<string>();
 
 export function setJobCgroupEntry(entry: JobCgroupEntry | undefined): void {
   appendEntry = entry;
+  recordedFailureReasons = new Set();
 }
 
 export function getJobCgroupFailureCount(): number {
@@ -35,10 +37,13 @@ export function joinJobCgroup(pid: number, env: NodeJS.ProcessEnv = process.env)
   }
 
   failureCount++;
-  try {
-    appendEntry?.("pi-tier-join", { pid, ok: false, reason });
-  } catch {
-    // Diagnostic recording must never prevent a server or install from starting.
+  if (!recordedFailureReasons.has(reason)) {
+    recordedFailureReasons.add(reason);
+    try {
+      appendEntry?.("pi-tier-join", { pid, ok: false, reason, failureCount });
+    } catch {
+      // Diagnostic recording must never prevent a server or install from starting.
+    }
   }
   return false;
 }

@@ -58,7 +58,6 @@ function serverSummary(state: LspExtensionState | null): string {
 }
 
 export default function piAgentLspExtension(pi: ExtensionAPI): void {
-  setJobCgroupEntry((customType, data) => pi.appendEntry(customType, data));
   let state: LspExtensionState | null = null;
   let generation = 0;
 
@@ -80,6 +79,7 @@ export default function piAgentLspExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("session_start", async (_event, ctx) => {
+    setJobCgroupEntry((customType, data) => pi.appendEntry(customType, data));
     const currentGeneration = ++generation;
     const previousState = state;
     state = null;

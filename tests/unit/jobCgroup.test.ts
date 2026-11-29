@@ -48,19 +48,22 @@ describe("job cgroup routing", () => {
     expect(entries).not.toHaveBeenCalled();
   });
 
-  it("rejects relative paths and records a single failure entry", () => {
+  it("deduplicates repeated failures per reason while counting every failure", () => {
     process.env.PI_JOB_CGROUP = "/invalid/not-used";
     const entries = vi.fn();
     setJobCgroupEntry(entries);
     const before = getJobCgroupFailureCount();
-    expect(joinJobCgroup(456, { PI_JOB_CGROUP: "user.slice/jobs" })).toBe(false);
+    for (const pid of [456, 457, 458]) {
+      expect(joinJobCgroup(pid, { PI_JOB_CGROUP: "user.slice/jobs" })).toBe(false);
+    }
     expect(entries).toHaveBeenCalledTimes(1);
     expect(entries).toHaveBeenCalledWith("pi-tier-join", {
       pid: 456,
       ok: false,
       reason: "PI_JOB_CGROUP must be an absolute path",
+      failureCount: before + 1,
     });
-    expect(getJobCgroupFailureCount()).toBe(before + 1);
+    expect(getJobCgroupFailureCount()).toBe(before + 3);
   });
 
   it("rejects an existing path that is not a directory", () => {
@@ -68,12 +71,14 @@ describe("job cgroup routing", () => {
     writeFileSync(file, "");
     const entries = vi.fn();
     setJobCgroupEntry(entries);
+    const before = getJobCgroupFailureCount();
     try {
       expect(joinJobCgroup(789, { PI_JOB_CGROUP: file })).toBe(false);
       expect(entries).toHaveBeenCalledWith("pi-tier-join", {
         pid: 789,
         ok: false,
         reason: "PI_JOB_CGROUP is not an existing directory",
+        failureCount: before + 1,
       });
     } finally {
       rmSync(file, { force: true });
@@ -84,12 +89,14 @@ describe("job cgroup routing", () => {
     const cgroup = join(tmpdir(), `pi-lsp-missing-${process.pid}-${Date.now()}`);
     const entries = vi.fn();
     setJobCgroupEntry(entries);
+    const before = getJobCgroupFailureCount();
     expect(joinJobCgroup(789, { PI_JOB_CGROUP: cgroup })).toBe(false);
     expect(entries).toHaveBeenCalledTimes(1);
     expect(entries).toHaveBeenCalledWith("pi-tier-join", {
       pid: 789,
       ok: false,
       reason: "PI_JOB_CGROUP is not an existing directory",
+      failureCount: before + 1,
     });
   });
 });

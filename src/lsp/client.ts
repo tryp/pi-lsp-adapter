@@ -1,7 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { basename, join } from "node:path";
 import { createWriteStream, WriteStream } from "node:fs";
-import { joinSpawnedProcess } from "../job-cgroup.js";
 import {
   createMessageConnection,
   StreamMessageReader,
@@ -55,6 +54,7 @@ import { URI } from "vscode-uri";
 import { getLogsDir } from "../config/paths.js";
 import type { JsonObject, JsonValue, ResolvedServerConfig } from "../registry/schema.js";
 import type { LspProcessRegistry } from "./processRegistry.js";
+import { joinSpawnedProcess } from "../job-cgroup.js";
 
 export interface LspServerProcess {
   pid?: number;
