@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { basename, join } from "node:path";
 import { createWriteStream, WriteStream } from "node:fs";
+import { joinSpawnedProcess } from "../job-cgroup.js";
 import {
   createMessageConnection,
   StreamMessageReader,
@@ -144,6 +145,7 @@ export class LspClient {
     this.shutdownGraceMs = options.shutdownGraceMs ?? 1_000;
 
     this.process = (options.spawner ?? defaultSpawner)(options.config);
+    joinSpawnedProcess(this.process);
     if (!this.process.pid || this.process.pid <= 0) {
       throw new Error(`LSP server ${this.serverId} did not expose a valid pid.`);
     }

@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { access, chmod, copyFile, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
+import { joinSpawnedProcess } from "../job-cgroup.js";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { getBinDir, getLogsDir, getPackagesDir } from "../config/paths.js";
@@ -501,6 +502,7 @@ export async function defaultCommandRunner(invocation: CommandInvocation): Promi
       shell: false,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    joinSpawnedProcess(child);
 
     let stdout = "";
     let stderr = "";
