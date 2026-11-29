@@ -5,11 +5,17 @@ export type JobCgroupEntry = (customType: string, data: unknown) => void;
 
 let appendEntry: JobCgroupEntry | undefined;
 let failureCount = 0;
-let recordedFailureReasons = new Set<string>();
+/** Occurrences per reason, and the count at which to report again: a missing tier
+ * breaks every spawn, so rows land at 1, 2, 4, 8 ... instead of one per failure
+ * or a single row whose count stays stale forever. */
+let occurrences = new Map<string, number>();
+let nextReport = new Map<string, number>();
 
 export function setJobCgroupEntry(entry: JobCgroupEntry | undefined): void {
   appendEntry = entry;
-  recordedFailureReasons = new Set();
+  occurrences = new Map();
+  nextReport = new Map();
+  failureCount = 0;
 }
 
 export function getJobCgroupFailureCount(): number {
@@ -37,10 +43,13 @@ export function joinJobCgroup(pid: number, env: NodeJS.ProcessEnv = process.env)
   }
 
   failureCount++;
-  if (!recordedFailureReasons.has(reason)) {
-    recordedFailureReasons.add(reason);
+  const seen = (occurrences.get(reason) ?? 0) + 1;
+  occurrences.set(reason, seen);
+  const due = nextReport.get(reason) ?? 1;
+  if (seen >= due) {
+    nextReport.set(reason, seen === 1 ? 2 : seen * 2);
     try {
-      appendEntry?.("pi-tier-join", { pid, ok: false, reason, failureCount });
+      appendEntry?.("pi-tier-join", { pid, ok: false, reason, occurrences: seen, failureCount });
     } catch {
       // Diagnostic recording must never prevent a server or install from starting.
     }

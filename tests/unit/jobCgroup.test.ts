@@ -48,7 +48,7 @@ describe("job cgroup routing", () => {
     expect(entries).not.toHaveBeenCalled();
   });
 
-  it("deduplicates repeated failures per reason while counting every failure", () => {
+  it("keeps repeated failures logarithmic while counting every failure", () => {
     process.env.PI_JOB_CGROUP = "/invalid/not-used";
     const entries = vi.fn();
     setJobCgroupEntry(entries);
@@ -56,12 +56,22 @@ describe("job cgroup routing", () => {
     for (const pid of [456, 457, 458]) {
       expect(joinJobCgroup(pid, { PI_JOB_CGROUP: "user.slice/jobs" })).toBe(false);
     }
-    expect(entries).toHaveBeenCalledTimes(1);
-    expect(entries).toHaveBeenCalledWith("pi-tier-join", {
+    // Rows at occurrences 1 and 2: a missing tier costs O(log n) entries and the
+    // last row's count is never stale by more than a factor of two.
+    expect(entries).toHaveBeenCalledTimes(2);
+    expect(entries).toHaveBeenNthCalledWith(1, "pi-tier-join", {
       pid: 456,
       ok: false,
       reason: "PI_JOB_CGROUP must be an absolute path",
+      occurrences: 1,
       failureCount: before + 1,
+    });
+    expect(entries).toHaveBeenNthCalledWith(2, "pi-tier-join", {
+      pid: 457,
+      ok: false,
+      reason: "PI_JOB_CGROUP must be an absolute path",
+      occurrences: 2,
+      failureCount: before + 2,
     });
     expect(getJobCgroupFailureCount()).toBe(before + 3);
   });
@@ -78,6 +88,7 @@ describe("job cgroup routing", () => {
         pid: 789,
         ok: false,
         reason: "PI_JOB_CGROUP is not an existing directory",
+        occurrences: 1,
         failureCount: before + 1,
       });
     } finally {
@@ -96,6 +107,7 @@ describe("job cgroup routing", () => {
       pid: 789,
       ok: false,
       reason: "PI_JOB_CGROUP is not an existing directory",
+      occurrences: 1,
       failureCount: before + 1,
     });
   });
